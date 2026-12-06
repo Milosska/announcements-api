@@ -2,6 +2,9 @@ import express from "express";
 import type { NextFunction, Request, Response } from "express";
 import swaggerUi from "swagger-ui-express";
 import cookieParser from "cookie-parser";
+import helmet from "helmet";
+import cors from "cors";
+import rateLimit from "express-rate-limit";
 
 import { generateOpenApiDocument } from "./src/openapi.ts";
 
@@ -10,6 +13,20 @@ import announcementsRouter from "./src/routes/announcementsRouter.ts";
 
 const app = express();
 
+const allowedOrigins = process.env.ALLOWED_ORIGINS?.split(",") || [];
+
+app.use(
+  helmet({
+    contentSecurityPolicy: false,
+  }),
+);
+app.use(
+  cors({
+    origin: allowedOrigins,
+    credentials: true,
+  }),
+);
+
 app.use(express.json());
 app.use(cookieParser());
 
@@ -17,7 +34,15 @@ const openApiDocument = generateOpenApiDocument();
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(openApiDocument));
 
 // Routers
-app.use("/auth", authRouter);
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: "Too many attempts, please try again later" },
+});
+
+app.use("/auth", authLimiter, authRouter);
 app.use("/announcements", announcementsRouter);
 
 // 404 Not Found handler - must be after all routes
