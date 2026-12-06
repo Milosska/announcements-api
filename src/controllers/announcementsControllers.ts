@@ -98,7 +98,7 @@ export const postAnnouncement = async (req: Request, res: Response) => {
     },
   });
 
-  res.status(201).json({ announcement });
+  res.status(201).json(announcement);
 };
 
 export const updateAnnouncement = async (req: Request, res: Response) => {

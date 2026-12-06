@@ -98,7 +98,7 @@ registry.registerPath({
         },
       },
     },
-    401: { description: "Incorrect username or password" },
+    401: { description: "Invalid credentials" },
     422: { description: "Validation error" },
     500: { description: "Internal Server Error" },
   },
@@ -125,7 +125,10 @@ registry.registerPath({
         },
       },
     },
-    401: { description: "Refresh token is not provided, invalid or expired" },
+    401: {
+      description:
+        "Refresh token is not provided or not valid, or user not found",
+    },
     422: { description: "Validation error" },
     500: { description: "Internal Server Error" },
   },

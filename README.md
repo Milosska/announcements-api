@@ -11,7 +11,7 @@ REST API для дошки оголошень із JWT-автентифікац�
 - Prisma 7 і PostgreSQL через `@prisma/adapter-pg`
 - Zod для валідації запитів
 - bcrypt для хешування паролів
-- jsonwebtoken для access-токенів
+- jsonwebtoken для access і refresh-токенів
 - cookie-parser для refresh-токена
 - Swagger UI та `@asteasolutions/zod-to-openapi`
 
@@ -73,8 +73,10 @@ npm start
 ## Автентифікація
 
 - Access token передається в заголовку `Authorization: Bearer <token>`.
-- Refresh token зберігається в HttpOnly-cookie `refreshToken` та в базі даних.
+- Refresh token є JWT, зберігається в HttpOnly-cookie `refreshToken` та в базі даних.
+- Термін дії refresh token за замовчуванням — 7 днів.
 - Refresh endpoint приймає token із cookie або поля `refreshToken` у JSON-тілі.
+- Refresh token перевіряється як JWT і має містити ID поточного користувача.
 - При оновленні refresh token перезаписується для поточного користувача.
 - Logout видаляє refresh token поточного користувача з бази даних.
 
@@ -171,16 +173,16 @@ GET /announcements?search=desk&sort=newest&page=1&limit=10
   "title": "Vintage wooden desk",
   "description": "A well-maintained wooden desk with two drawers.",
   "price": 4500,
-  "category": "Furniture"
+  "category": "sale"
 }
 ```
 
 | Поле          | Вимоги                |
 | ------------- | --------------------- |
-| `title`       | рядок, 3–100 символів |
-| `description` | рядок, 3–500 символів |
-| `price`       | число більше 0        |
-| `category`    | рядок, 3–20 символів  |
+| `title`       | рядок, 5–50 символів   |
+| `description` | рядок, 10–500 символів |
+| `price`       | число більше 0         |
+| `category`    | `sale`, `service`, `job` або `other` |
 
 `PATCH /announcements/:id` приймає ті самі поля, але всі поля необов'язкові. Принаймні одне поле має бути передано.
 
@@ -194,7 +196,8 @@ GET /announcements?search=desk&sort=newest&page=1&limit=10
 - Порушення унікальності: `409`
 - Внутрішня помилка сервера: `500`
 
-Маршрут створення оголошення повертає об'єкт у полі `announcement`, а оновлення — у полі `newAnnouncement`.
+Маршрут створення оголошення повертає створений об'єкт оголошення напряму в тіло відповіді.
+Маршрут оновлення повертає оновлений об'єкт у полі `newAnnouncement`.
 
 ## Структура проєкту
 
@@ -248,12 +251,13 @@ announcements-api/
 
 `RefreshToken`
 
-- `id`, `token`, `expiresAt`, `createdAt`, `updatedAt`
+- `id`, `token`, `createdAt`, `updatedAt`
 - один активний запис на користувача
 
 `Announcement`
 
-- `id`, `title`, `description`, `price`, `category`
+- `id`, `title`, `description`, `price: Float`, `category`
+- допустимі категорії: `sale`, `service`, `job`, `other`
 - `createdAt`, `updatedAt`
 - зв'язок із автором оголошення
 

@@ -7,6 +7,7 @@ import prisma from "../../prisma/client.ts";
 import {
   createTokens,
   setRefreshTokenCookie,
+  verifyToken,
 } from "../services/authService.ts";
 
 export const register = async (req: Request, res: Response) => {
@@ -17,10 +18,7 @@ export const register = async (req: Request, res: Response) => {
   });
 
   if (userWithUsername) {
-    throw createHttpError(
-      409,
-      `User with username ${username} already exists.`,
-    );
+    throw createHttpError(409, `Username or email already taken.`);
   }
 
   const userWithEmail = await prisma.user.findUnique({
@@ -28,10 +26,7 @@ export const register = async (req: Request, res: Response) => {
   });
 
   if (userWithEmail) {
-    throw createHttpError(
-      409,
-      `User with email ${email} is already registered.`,
-    );
+    throw createHttpError(409, `Username or email already taken.`);
   }
 
   const hashPassword = await bcrypt.hash(password, 10);
@@ -63,13 +58,13 @@ export const login = async (req: Request, res: Response) => {
   });
 
   if (!user) {
-    throw createHttpError(401, `Incorrect username or password.`);
+    throw createHttpError(401, `Invalid credentials.`);
   }
 
   const { password: dbUserPassword, ...userData } = user;
   const isPasswordValid = await bcrypt.compare(password, dbUserPassword);
   if (!isPasswordValid) {
-    throw createHttpError(401, `Incorrect username or password.`);
+    throw createHttpError(401, `Invalid credentials.`);
   }
 
   const { accessToken, refreshToken } = await createTokens(user.id);
@@ -88,27 +83,27 @@ export const refresh = async (req: Request, res: Response) => {
     throw createHttpError(401, "Refresh token is not provided");
   }
 
-  const dbToken = await prisma.refreshToken.findUnique({
-    where: {
-      token: refreshToken,
-    },
-  });
-
-  if (!dbToken) {
-    throw createHttpError(401, "Invalid refresh token");
-  }
-
-  if (new Date() > dbToken.expiresAt) {
-    await prisma.refreshToken.delete({
+  const { data, error } = verifyToken(refreshToken);
+  if (error || !data) {
+    await prisma.refreshToken.deleteMany({
       where: {
         token: refreshToken,
       },
     });
-    throw createHttpError(401, "Refresh token is expired");
+
+    throw createHttpError(401, "Refresh token is not valid");
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: Number(data.sub) },
+  });
+
+  if (!user) {
+    throw createHttpError(401, `User not found.`);
   }
 
   const { accessToken, refreshToken: newRefreshToken } = await createTokens(
-    dbToken.userId,
+    Number(user.id),
   );
   setRefreshTokenCookie(res, newRefreshToken);
 

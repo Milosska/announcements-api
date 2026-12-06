@@ -21,8 +21,10 @@ export const createTokens = async (userId: number) => {
     expiresIn: ACCESS_TOKEN_LIFETIME / 1000,
   });
 
-  const refreshToken = crypto.randomBytes(40).toString("hex");
-  const expiresAt = new Date(Date.now() + REFRESH_TOKEN_LIFETIME);
+  const refreshToken = jwt.sign({}, JWT_SECRET, {
+    subject: String(userId),
+    expiresIn: REFRESH_TOKEN_LIFETIME / 1000,
+  });
 
   await prisma.refreshToken.upsert({
     where: {
@@ -31,11 +33,9 @@ export const createTokens = async (userId: number) => {
     create: {
       userId,
       token: refreshToken,
-      expiresAt,
     },
     update: {
       token: refreshToken,
-      expiresAt,
     },
   });
 

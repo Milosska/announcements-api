@@ -13,18 +13,18 @@ export const getAnnouncementParamSchema = z.object({
 });
 
 export const createAnnouncementSchema = z.object({
-  title: z.string().min(3).max(100).openapi({
+  title: z.string().min(5).max(50).openapi({
     example: "Vintage wooden desk",
   }),
-  description: z.string().min(3).max(500).openapi({
+  description: z.string().min(10).max(500).openapi({
     example:
       "A well-maintained wooden desk with two drawers, ideal for a home office.",
   }),
   price: z.number().positive().openapi({
     example: 4500,
   }),
-  category: z.string().min(3).max(20).openapi({
-    example: "Furniture",
+  category: z.enum(["sale", "service", "job", "other"]).openapi({
+    example: "sale",
   }),
 });
 
