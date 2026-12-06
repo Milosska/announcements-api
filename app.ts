@@ -5,6 +5,9 @@ import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import cors from "cors";
 import rateLimit from "express-rate-limit";
+import { pinoHttp } from "pino-http";
+
+import logger from "./src/logger.ts";
 
 import { generateOpenApiDocument } from "./src/openapi.ts";
 
@@ -29,6 +32,7 @@ app.use(
 
 app.use(express.json());
 app.use(cookieParser());
+app.use(pinoHttp({ logger }));
 
 const openApiDocument = generateOpenApiDocument();
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(openApiDocument));
@@ -46,15 +50,25 @@ app.use("/auth", authLimiter, authRouter);
 app.use("/announcements", announcementsRouter);
 
 // 404 Not Found handler - must be after all routes
-app.use((_req: Request, res: Response) => {
+app.use((req: Request, res: Response) => {
+  req.log.warn(
+    {
+      requestId: req.id,
+      method: req.method,
+      url: req.originalUrl,
+    },
+    "Route not found",
+  );
+
   res.status(404).json({ error: "Not found" });
 });
 
 // Error handling middleware
-app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
   console.error(err);
 
   if (err.type === "entity.parse.failed") {
+    req.log.warn("Invalid JSON request body");
     return res.status(400).json({
       error: "Validation failed",
       details: {
@@ -68,17 +82,38 @@ app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
   }
 
   if (err.code === "P2025") {
+    req.log.error(
+      { requestId: req.id, prismaCode: err.code },
+      "Database record not found",
+    );
     return res.status(404).json({ error: "Resource not found" });
   }
 
   if (err.code === "P2002") {
+    req.log.error(
+      { requestId: req.id, prismaCode: err.code },
+      "Database unique constraint violation",
+    );
     return res.status(409).json({ error: "Unique constraint violation" });
   }
 
   if (err.code === "P2003") {
+    req.log.error(
+      { requestId: req.id, prismaCode: err.code },
+      "Database foreign key constraint violation",
+    );
     return res.status(400).json({ error: "Foreign key constraint failed" });
   }
 
+  req.log.error(
+    {
+      err,
+      requestId: req.id,
+      method: req.method,
+      url: req.originalUrl,
+    },
+    "Unhandled server error",
+  );
   res.status(500).json({ error: "Internal server error" });
 });
 

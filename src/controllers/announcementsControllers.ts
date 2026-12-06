@@ -72,6 +72,9 @@ export const getAnnouncementById = async (req: Request, res: Response) => {
   });
 
   if (!announcement) {
+    req.log.warn(
+      `Announcement lookup failed: announcement ${announcementId} is not found`,
+    );
     throw createHttpError(404, "Announsment with provided id is not found");
   }
 
@@ -98,6 +101,10 @@ export const postAnnouncement = async (req: Request, res: Response) => {
     },
   });
 
+  req.log.info(
+    `User ${req.user!.id} successfully created announcement ${announcement.id}.`,
+  );
+
   res.status(201).json(announcement);
 };
 
@@ -111,10 +118,16 @@ export const updateAnnouncement = async (req: Request, res: Response) => {
   });
 
   if (!announcement) {
+    req.log.warn(
+      `Announcement lookup failed: announcement ${announcementId} is not found`,
+    );
     throw createHttpError(404, "Announsment with provided id is not found");
   }
 
   if (announcement.userId !== req.user!.id) {
+    req.log.warn(
+      `Announcement access denied: user ${req.user!.id} is not the owner of announcement ${announcementId}`,
+    );
     throw createHttpError(403, "Access denied");
   }
 
@@ -139,6 +152,10 @@ export const updateAnnouncement = async (req: Request, res: Response) => {
     },
   });
 
+  req.log.info(
+    `User ${req.user!.id} successfully updated announcement ${newAnnouncement.id}.`,
+  );
+
   res.json({ newAnnouncement });
 };
 
@@ -152,10 +169,16 @@ export const deleteAnnouncement = async (req: Request, res: Response) => {
   });
 
   if (!announcement) {
+    req.log.warn(
+      `Announcement lookup failed: announcement ${announcementId} is not found`,
+    );
     throw createHttpError(404, "Announsment with provided id is not found");
   }
 
   if (announcement.userId !== req.user!.id) {
+    req.log.warn(
+      `Announcement access denied: user ${req.user!.id} is not the owner of announcement ${announcementId}`,
+    );
     throw createHttpError(403, "Access denied");
   }
 
@@ -164,6 +187,10 @@ export const deleteAnnouncement = async (req: Request, res: Response) => {
       id: announcementId,
     },
   });
+
+  req.log.info(
+    `User ${req.user!.id} successfully removed announcement ${announcementId}.`,
+  );
 
   res.status(204).end();
 };

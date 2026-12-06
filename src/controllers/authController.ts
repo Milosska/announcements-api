@@ -18,6 +18,7 @@ export const register = async (req: Request, res: Response) => {
   });
 
   if (userWithUsername) {
+    req.log.warn(`Registration failed: username ${username} already taken`);
     throw createHttpError(409, `Username or email already taken.`);
   }
 
@@ -26,6 +27,7 @@ export const register = async (req: Request, res: Response) => {
   });
 
   if (userWithEmail) {
+    req.log.warn(`Registration failed: email ${email} already taken`);
     throw createHttpError(409, `Username or email already taken.`);
   }
 
@@ -39,6 +41,8 @@ export const register = async (req: Request, res: Response) => {
       password: true,
     },
   });
+
+  req.log.info(`User ${newUser.id} registered successfully.`);
 
   const { accessToken, refreshToken } = await createTokens(newUser.id);
   setRefreshTokenCookie(res, refreshToken);
@@ -58,17 +62,21 @@ export const login = async (req: Request, res: Response) => {
   });
 
   if (!user) {
+    req.log.warn("Login failed: invalid credentials");
     throw createHttpError(401, `Invalid credentials.`);
   }
 
   const { password: dbUserPassword, ...userData } = user;
   const isPasswordValid = await bcrypt.compare(password, dbUserPassword);
   if (!isPasswordValid) {
+    req.log.warn("Login failed: invalid credentials");
     throw createHttpError(401, `Invalid credentials.`);
   }
 
   const { accessToken, refreshToken } = await createTokens(user.id);
   setRefreshTokenCookie(res, refreshToken);
+
+  req.log.info(`User ${user.id} logged in successfully.`);
 
   res.json({
     user: userData,
@@ -99,6 +107,7 @@ export const refresh = async (req: Request, res: Response) => {
   });
 
   if (!user) {
+    req.log.warn("Refresh failed: user not found");
     throw createHttpError(401, `User not found.`);
   }
 
@@ -125,6 +134,8 @@ export const logout = async (req: Request, res: Response) => {
       userId: req.user!.id,
     },
   });
+
+  req.log.info(`User ${req.user!.id} logged out successfully.`);
 
   res.status(204).send();
 };

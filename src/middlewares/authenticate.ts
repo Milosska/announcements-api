@@ -13,11 +13,13 @@ const authenticate = async (
   const { authorization } = req.headers;
 
   if (!authorization) {
+    req.log.warn("Authorization header is missing");
     throw createHttpError(401, "Missing authorization header");
   }
 
   const [bearer, token] = authorization.split(" ");
   if (bearer !== "Bearer" || !token) {
+    req.log.warn("Authorization header is not Bearer token");
     throw createHttpError(401, "Expected authorization header: Bearer <token>");
   }
 
@@ -37,6 +39,7 @@ const authenticate = async (
   });
 
   if (!user) {
+    req.log.warn(`Auth failed: user ${userId} not found`);
     throw createHttpError(401, "User not found");
   }
 
