@@ -7,12 +7,12 @@ import cors from "cors";
 import rateLimit from "express-rate-limit";
 import { pinoHttp } from "pino-http";
 
-import logger from "./src/logger.ts";
+import logger from "./logger.ts";
 
-import { generateOpenApiDocument } from "./src/openapi.ts";
+import { generateOpenApiDocument } from "./openapi.ts";
 
-import authRouter from "./src/routes/authRouter.ts";
-import announcementsRouter from "./src/routes/announcementsRouter.ts";
+import authRouter from "./routes/authRouter.ts";
+import announcementsRouter from "./routes/announcementsRouter.ts";
 
 const app = express();
 
@@ -117,10 +117,4 @@ app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
   res.status(500).json({ error: "Internal server error" });
 });
 
-const PORT = process.env.PORT || 3000;
-
-app.listen(PORT, () => {
-  console.log(
-    `Server is running on port ${PORT}: http://localhost:${PORT}/api-docs`,
-  );
-});
+export default app;

@@ -2,10 +2,12 @@
   "name": "Announcements API",
   "version": "1.1.0",
   "description": "REST API for managing announcements with authentication, validation, and pagination.",
-  "main": "app.js",
+  "main": "index.js",
   "scripts": {
-    "start": "tsx app.ts",
-    "dev": "tsx --watch app.ts",
+    "start": "tsx index.ts",
+    "dev": "tsx --watch index.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "prisma:migrate": "prisma migrate dev",
     "prisma:generate": "prisma generate"
   },
@@ -57,6 +59,8 @@
     "@types/swagger-ui-express": "^4.1.8",
     "prisma": "^7.6.0",
     "tsx": "^4.21.0",
-    "typescript": "^6.0.2"
+    "typescript": "^6.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
   }
 }
