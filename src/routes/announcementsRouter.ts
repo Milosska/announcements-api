@@ -5,6 +5,7 @@ import {
   validateBody,
   validateQuery,
   validateParams,
+  upload,
 } from "../middlewares/index.ts";
 
 import {
@@ -39,6 +40,7 @@ announcementsRouter.get(
 announcementsRouter.post(
   "/",
   authenticate,
+  upload.single("image"),
   validateBody(createAnnouncementSchema),
   postAnnouncement,
 );
@@ -46,6 +48,7 @@ announcementsRouter.post(
 announcementsRouter.patch(
   "/:id",
   authenticate,
+  upload.single("image"),
   validateParams(getAnnouncementParamSchema),
   validateBody(updateAnnouncementSchema),
   updateAnnouncement,

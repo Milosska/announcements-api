@@ -20,28 +20,31 @@ export const createAnnouncementSchema = z.object({
     example:
       "A well-maintained wooden desk with two drawers, ideal for a home office.",
   }),
-  price: z.number().positive().openapi({
+  price: z.coerce.number().positive().openapi({
     example: 4500,
   }),
   category: z.enum(["sale", "service", "job", "other"]).openapi({
     example: "sale",
   }),
+  image: z.file().optional().openapi({
+    type: "string",
+    format: "binary",
+    description: "Announcement image",
+  }),
 });
 
-export const updateAnnouncementSchema = createAnnouncementSchema
-  .partial()
-  .refine(
-    (data) => {
-      return Object.keys(data).length > 0;
-    },
-    {
-      error: "At least one field must be provided",
-    },
-  );
+export const updateAnnouncementSchema = createAnnouncementSchema.partial();
 
 export const announcementSchema = z.object({
   id: z.number().positive(),
-  ...createAnnouncementSchema.shape,
+  ...createAnnouncementSchema.omit({ image: true }).shape,
+  imageUrl: z.url().optional().openapi({
+    example:
+      "https://res.cloudinary.com/demo/image/upload/v1690000000/announcements/sample.jpg",
+  }),
+  imagePublicId: z.string().optional().openapi({
+    example: "announcements/sample",
+  }),
   createdAt: z.date(),
   updatedAt: z.date(),
   user: meSchema.omit({ createdAt: true, updatedAt: true }),

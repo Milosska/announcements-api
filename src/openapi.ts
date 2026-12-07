@@ -257,7 +257,7 @@ registry.registerPath({
   request: {
     body: {
       content: {
-        "application/json": { schema: CreateAnnouncementSchema },
+        "multipart/form-data": { schema: CreateAnnouncementSchema },
       },
     },
   },
@@ -289,7 +289,7 @@ registry.registerPath({
     params: GetAnnouncementParamSchema,
     body: {
       content: {
-        "application/json": { schema: UpdateAnnouncementSchema },
+        "multipart/form-data": { schema: UpdateAnnouncementSchema },
       },
     },
   },
