@@ -6,7 +6,7 @@ import {
   meSchema,
   userSchema,
   tokensSchema,
-} from "../../validators/authValidator.ts";
+} from "../../../validators/authValidator.ts";
 
 describe("Test Schema: auth register schema", () => {
   it("should validate a valid register input", () => {

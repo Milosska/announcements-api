@@ -46,7 +46,10 @@ const authLimiter = rateLimit({
   message: { error: "Too many attempts, please try again later" },
 });
 
-app.use("/auth", authLimiter, authRouter);
+process.env.NODE_ENV !== "test"
+  ? app.use("/auth", authLimiter, authRouter)
+  : app.use("/auth", authRouter);
+
 app.use("/announcements", announcementsRouter);
 
 // 404 Not Found handler - must be after all routes
