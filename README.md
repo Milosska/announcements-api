@@ -1,110 +1,185 @@
-# REST API дошки оголошень
+# REST API for Announcements
 
-REST API для дошки оголошень із JWT-автентифікацією та перевіркою прав користувача. Проєкт написано на Node.js і TypeScript і використовує Express 5, Prisma та PostgreSQL.
+A REST API for an announcements board built with Node.js, Express 5, TypeScript, Prisma, and PostgreSQL.
 
-Анонімні користувачі можуть переглядати список і деталі оголошень. Для створення оголошення потрібен access token. Редагувати й видаляти оголошення може лише його автор.
+Users can register, log in, and manage their own announcements. Public users can browse and search announcements. Authenticated users can create, update, and delete announcements, optionally attaching an image stored in Cloudinary.
 
-## Технології
+## Features
 
-- Node.js і TypeScript
+- JWT access and refresh authentication
+- HttpOnly refresh-token cookie
+- Password hashing with bcrypt
+- Zod request validation
+- Public announcement listing and detail endpoints
+- Announcement search, sorting, and pagination
+- Owner-only announcement updates and deletion
+- JPEG, PNG, and WebP image uploads through Multer and Cloudinary
+- CORS, Helmet, Pino logging, and auth route rate limiting
+- Swagger UI generated from Zod/OpenAPI schemas
+- Unit and integration tests with Vitest
+
+## Technology stack
+
+- Node.js
+- TypeScript 6
 - Express 5
-- Prisma 7 і PostgreSQL через `@prisma/adapter-pg`
-- Zod для валідації запитів
-- bcrypt для хешування паролів
-- jsonwebtoken для access і refresh-токенів
-- cookie-parser для refresh-токена
-- Swagger UI та `@asteasolutions/zod-to-openapi`
+- Prisma 7 with `@prisma/adapter-pg`
+- PostgreSQL
+- Zod 4
+- JSON Web Tokens
+- bcrypt
+- Multer and Cloudinary
+- Swagger UI
+- Vitest and Supertest
 
-## Встановлення та запуск
+## Requirements
 
-### 1. Встановити залежності
+- Node.js and npm
+- PostgreSQL
+- A Cloudinary account
+
+## Installation
 
 ```bash
 npm install
 ```
 
-### 2. Налаштувати змінні середовища
-
-Скопіюйте [`.env.example`](.env.example) у `.env`:
+Create `.env` from the provided example:
 
 ```bash
 Copy-Item .env.example .env
 ```
 
-Приклад вмісту:
+### Environment variables
+
+| Variable | Required | Description |
+| --- | --- | --- |
+| `DATABASE_URL` | Yes | PostgreSQL connection string |
+| `JWT_SECRET` | Yes | Secret used to sign access and refresh JWTs |
+| `NODE_ENV` | No | `development`, `test`, or `production`; defaults to development behavior |
+| `PORT` | No | HTTP server port; defaults to `3000` |
+| `ALLOWED_ORIGINS` | No | Comma-separated CORS origins |
+| `CLOUDINARY_CLOUD_NAME` | Yes | Cloudinary cloud name |
+| `CLOUDINARY_API_KEY` | Yes | Cloudinary API key |
+| `CLOUDINARY_API_SECRET` | Yes | Cloudinary API secret |
+
+Example:
 
 ```env
 DATABASE_URL=postgresql://postgres:password@localhost:5432/announcements
-JWT_SECRET=your_secret_key_here
+JWT_SECRET=replace-with-a-long-random-secret
 NODE_ENV=development
 PORT=3000
+ALLOWED_ORIGINS=http://localhost:1234
+
+CLOUDINARY_CLOUD_NAME=your_cloud_name
+CLOUDINARY_API_KEY=your_api_key
+CLOUDINARY_API_SECRET=your_api_secret
 ```
 
-`DATABASE_URL` і `JWT_SECRET` є обов'язковими. `PORT` необов'язковий і за замовчуванням дорівнює `3000`.
+For multiple frontend origins:
 
-### 3. Застосувати міграції
+```env
+ALLOWED_ORIGINS=http://localhost:3000,http://localhost:1234
+```
+
+The Cloudinary variables are validated when the application imports the Cloudinary utility, so they are required for normal application startup.
+
+## Database setup
+
+Apply migrations:
 
 ```bash
 npm run prisma:migrate
 ```
 
-Для оновлення згенерованого Prisma Client після змін у `prisma/schema.prisma`:
+Generate the Prisma client after schema changes:
 
 ```bash
 npm run prisma:generate
 ```
 
-### 4. Запустити сервер
+The generated Prisma client is written to `generated/prisma/` and is ignored by Git.
 
-Режим розробки з автоматичним перезапуском:
+## Running the API
+
+Development mode with file watching:
 
 ```bash
 npm run dev
 ```
 
-Запуск через `tsx`:
+Normal start:
 
 ```bash
 npm start
 ```
 
-Після запуску API доступне за адресою `http://localhost:3000`, а Swagger UI — за `http://localhost:3000/api-docs`.
+The server is available at:
 
-## Автентифікація
+```text
+http://localhost:3000
+```
 
-- Access token передається в заголовку `Authorization: Bearer <token>`.
-- Refresh token є JWT, зберігається в HttpOnly-cookie `refreshToken` та в базі даних.
-- Термін дії refresh token за замовчуванням — 7 днів.
-- Refresh endpoint приймає token із cookie або поля `refreshToken` у JSON-тілі.
-- Refresh token перевіряється як JWT і має містити ID поточного користувача.
-- При оновленні refresh token перезаписується для поточного користувача.
-- Logout видаляє refresh token поточного користувача з бази даних.
+Swagger UI:
 
-## Маршрути
+```text
+http://localhost:3000/api-docs
+```
 
-### Автентифікація
+## Authentication
 
-| Метод | Шлях             | Опис                          | Авторизація |
-| ----- | ---------------- | ----------------------------- | ----------- |
-| POST  | `/auth/register` | Створення користувача         | Ні          |
-| POST  | `/auth/login`    | Вхід за username і password   | Ні          |
-| POST  | `/auth/refresh`  | Оновлення пари токенів        | Ні          |
-| GET   | `/auth/me`       | Дані поточного користувача    | Bearer      |
-| POST  | `/auth/logout`   | Видалення refresh token сесії | Bearer      |
+`POST /auth/register` and `POST /auth/login` return an access token, a refresh token, and the user object.
 
-### Оголошення
+```json
+{
+  "user": {},
+  "accessToken": "<jwt>",
+  "refreshToken": "<jwt>"
+}
+```
 
-| Метод  | Шлях                 | Опис                                     | Авторизація |
-| ------ | -------------------- | ---------------------------------------- | ----------- |
-| GET    | `/announcements`     | Список оголошень із пошуком і пагінацією | Ні          |
-| GET    | `/announcements/:id` | Отримання оголошення за ID               | Ні          |
-| POST   | `/announcements`     | Створення оголошення                     | Bearer      |
-| PATCH  | `/announcements/:id` | Оновлення власного оголошення            | Bearer      |
-| DELETE | `/announcements/:id` | Видалення власного оголошення            | Bearer      |
+Send the access token on protected routes:
 
-## Формати запитів
+```text
+Authorization: Bearer <access-token>
+```
 
-### Реєстрація
+- Access tokens expire after 15 minutes.
+- Refresh tokens expire after 7 days.
+- The refresh token is stored as an HttpOnly, `SameSite=Strict` cookie.
+- Refresh tokens are also stored in the `RefreshToken` table, with one active token per user.
+- In production, the refresh-token cookie is marked `Secure`.
+- `POST /auth/refresh` accepts the refresh token from the cookie or an optional JSON `refreshToken` field.
+- `POST /auth/logout` removes the user's refresh token and requires an access token.
+
+## API routes
+
+### Authentication
+
+| Method | Route | Description | Auth |
+| --- | --- | --- | --- |
+| `POST` | `/auth/register` | Register a user | Public |
+| `POST` | `/auth/login` | Log in | Public |
+| `POST` | `/auth/refresh` | Issue a new access/refresh token pair | Refresh cookie or body |
+| `GET` | `/auth/me` | Get the current user | Bearer |
+| `POST` | `/auth/logout` | Remove the user's refresh token | Bearer |
+
+Auth routes are limited to 10 requests per 15-minute window outside test mode.
+
+### Announcements
+
+| Method | Route | Description | Auth |
+| --- | --- | --- | --- |
+| `GET` | `/announcements` | List, search, sort, and paginate announcements | Public |
+| `GET` | `/announcements/:id` | Get one announcement | Public |
+| `POST` | `/announcements` | Create an announcement | Bearer |
+| `PATCH` | `/announcements/:id` | Update an owned announcement | Bearer |
+| `DELETE` | `/announcements/:id` | Delete an owned announcement | Bearer |
+
+## Request formats
+
+### Register
 
 `POST /auth/register`
 
@@ -117,14 +192,14 @@ npm start
 }
 ```
 
-| Поле       | Вимоги                           |
-| ---------- | -------------------------------- |
-| `username` | рядок, 3–30 символів, унікальний |
-| `email`    | коректний email, унікальний      |
-| `password` | рядок, мінімум 6 символів        |
-| `name`     | рядок, 2–50 символів             |
+| Field | Validation |
+| --- | --- |
+| `username` | String, 3–30 characters, unique |
+| `email` | Valid email address, unique |
+| `password` | String, at least 6 characters |
+| `name` | String, 2–50 characters |
 
-### Вхід
+### Login
 
 `POST /auth/login`
 
@@ -135,104 +210,182 @@ npm start
 }
 ```
 
-### Оновлення токенів
+### Refresh
 
 `POST /auth/refresh`
 
-Refresh token може передаватися через cookie або необов'язкове поле тіла:
+The refresh token can be sent through the `refreshToken` cookie:
+
+```bash
+curl -X POST http://localhost:3000/auth/refresh \
+  -H "Cookie: refreshToken=<refresh-token>"
+```
+
+It can also be supplied in the request body:
 
 ```json
 {
-  "refreshToken": "refresh-token-from-cookie-or-login-response"
+  "refreshToken": "<refresh-token>"
 }
 ```
 
-### Список оголошень
+### List announcements
 
 `GET /announcements`
 
-| Параметр | Тип     | Значення за замовчуванням | Опис                                    |
-| -------- | ------- | ------------------------- | --------------------------------------- |
-| `search` | string  | —                         | Пошук за назвою без урахування регістру |
-| `sort`   | enum    | `newest`                  | `newest` або `oldest`                   |
-| `page`   | integer | `1`                       | Номер сторінки, більше 0                |
-| `limit`  | integer | `10`                      | Кількість записів на сторінку, більше 0 |
+| Query parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `search` | string | — | Case-insensitive title search |
+| `sort` | `newest` or `oldest` | `newest` | Sort by creation date |
+| `page` | positive integer | `1` | Page number |
+| `limit` | positive integer | `10` | Items per page |
 
-Приклад:
+Example:
 
 ```text
 GET /announcements?search=desk&sort=newest&page=1&limit=10
 ```
 
-### Створення оголошення
-
-`POST /announcements`
+The response is paginated:
 
 ```json
 {
-  "title": "Vintage wooden desk",
-  "description": "A well-maintained wooden desk with two drawers.",
-  "price": 4500,
-  "category": "sale"
+  "data": [],
+  "pagination": {
+    "total": 0,
+    "totalPages": 0,
+    "page": 1,
+    "perPage": 10
+  }
 }
 ```
 
-| Поле          | Вимоги                |
-| ------------- | --------------------- |
-| `title`       | рядок, 5–50 символів   |
-| `description` | рядок, 10–500 символів |
-| `price`       | число більше 0         |
-| `category`    | `sale`, `service`, `job` або `other` |
+### Create an announcement
 
-`PATCH /announcements/:id` приймає ті самі поля, але всі поля необов'язкові. Принаймні одне поле має бути передано.
+`POST /announcements`
 
-## Відповіді та помилки
+Send `multipart/form-data`:
 
-- Валідація тіла запиту: `422 Validation failed`
-- Некоректний JSON: `400 Validation failed`
-- Ресурс не знайдено: `404`
-- Порушення прав доступу: `403 Access denied`
-- Некоректні облікові дані або токен: `401`
-- Порушення унікальності: `409`
-- Внутрішня помилка сервера: `500`
+```bash
+curl -X POST http://localhost:3000/announcements \
+  -H "Authorization: Bearer <access-token>" \
+  -F "title=Vintage wooden desk" \
+  -F "description=A well-maintained wooden desk with two drawers." \
+  -F "price=4500" \
+  -F "category=sale" \
+  -F "image=@./desk.jpg"
+```
 
-Маршрут створення оголошення повертає створений об'єкт оголошення напряму в тіло відповіді.
-Маршрут оновлення повертає оновлений об'єкт у полі `newAnnouncement`.
+JSON requests are also accepted if no image is uploaded.
 
-## Структура проєкту
+| Field | Validation |
+| --- | --- |
+| `title` | String, 5–50 characters |
+| `description` | String, 10–500 characters |
+| `price` | Positive number |
+| `category` | `sale`, `service`, `job`, or `other` |
+| `image` | Optional JPEG, JPG, PNG, or WebP file, maximum 5 MB |
+
+### Update an announcement
+
+`PATCH /announcements/:id`
+
+The route accepts the same fields as creation. Send a multipart request to replace an image, or JSON for text-only updates. At least one field must be provided.
+
+Updating an announcement with no image currently replaces existing image metadata with no image. Replacing an existing image uploads the new file to Cloudinary and deletes the previous image.
+
+### Delete an announcement
+
+`DELETE /announcements/:id`
+
+A successful deletion returns `204 No Content`. The Cloudinary image is deleted when the announcement has an associated image.
+
+## Response and error handling
+
+| Status | Meaning |
+| --- | --- |
+| `400` | Invalid JSON body format |
+| `401` | Missing, invalid, or expired credentials |
+| `403` | Authenticated user is not the announcement owner |
+| `404` | Route or database resource not found |
+| `409` | Unique database constraint violation |
+| `422` | Request validation failure or unsupported image |
+| `500` | Unhandled server error |
+
+Validation responses use this shape:
+
+```json
+{
+  "error": "Validation failed",
+  "details": []
+}
+```
+
+Protected route responses use the Bearer JWT authorization scheme.
+
+## Data models
+
+### User
+
+- `id`
+- `username`
+- `email`
+- `password`
+- `name`
+- `createdAt`
+- `updatedAt`
+- One refresh-token relation
+- One-to-many announcement relation
+
+### RefreshToken
+
+- `id`
+- `userId`
+- `token`
+- `createdAt`
+- `updatedAt`
+
+Each user can have one refresh-token record.
+
+### Announcement
+
+- `id`
+- `title`
+- `description`
+- `price`
+- `category`
+- `imageUrl`
+- `imagePublicId`
+- `createdAt`
+- `updatedAt`
+- `userId`
+- One-to-one author relation
+
+## Project structure
 
 ```text
 announcements-api/
-├── app.ts
+├── index.ts
 ├── prisma/
-│   ├── schema.prisma
 │   ├── client.ts
+│   ├── schema.prisma
 │   └── migrations/
 ├── generated/
 │   └── prisma/
 ├── src/
 │   ├── constants/
-│   │   └── constants.ts
 │   ├── controllers/
-│   │   ├── announcementsControllers.ts
-│   │   └── authController.ts
 │   ├── middlewares/
-│   │   ├── authenticate.ts
-│   │   ├── index.ts
-│   │   ├── validateBody.ts
-│   │   ├── validateParams.ts
-│   │   └── validateQuery.ts
 │   ├── routes/
-│   │   ├── announcementsRouter.ts
-│   │   └── authRouter.ts
 │   ├── services/
-│   │   └── authService.ts
+│   ├── tests/
+│   │   ├── integration/
+│   │   └── unit/
 │   ├── types/
-│   │   └── express.d.ts
+│   ├── utils/
 │   ├── validators/
-│   │   ├── announcementsValidator.ts
-│   │   ├── authValidator.ts
-│   │   └── config.ts
+│   ├── app.ts
+│   ├── logger.ts
 │   └── openapi.ts
 ├── .env.example
 ├── package.json
@@ -241,43 +394,33 @@ announcements-api/
 └── README.md
 ```
 
-## Моделі даних
+## Tests
 
-`User`
+Run the complete test suite:
 
-- `id`, `username`, `email`, `password`, `name`
-- `createdAt`, `updatedAt`
-- зв'язки: refresh token і оголошення
-
-`RefreshToken`
-
-- `id`, `token`, `createdAt`, `updatedAt`
-- один активний запис на користувача
-
-`Announcement`
-
-- `id`, `title`, `description`, `price: Float`, `category`
-- допустимі категорії: `sale`, `service`, `job`, `other`
-- `createdAt`, `updatedAt`
-- зв'язок із автором оголошення
-
-## Документація API
-
-Swagger UI доступний за адресою:
-
-```text
-http://localhost:3000/api-docs
+```bash
+npm test
 ```
 
-## Доступні npm-скрипти
+Run tests in watch mode:
 
-| Команда                   | Опис                                     |
-| ------------------------- | ---------------------------------------- |
-| `npm run dev`             | Запуск сервера з `tsx --watch`           |
-| `npm start`               | Запуск сервера через `tsx app.ts`        |
-| `npm run prisma:migrate`  | Створення й застосування Prisma міграцій |
-| `npm run prisma:generate` | Генерація Prisma Client у `generated/`   |
+```bash
+npm run test:watch
+```
 
-## Ліцензія
+Integration tests use `DATABASE_URL` and `JWT_SECRET`, and create and remove test records in PostgreSQL.
+
+## npm scripts
+
+| Command | Description |
+| --- | --- |
+| `npm start` | Start the API with `tsx index.ts` |
+| `npm run dev` | Start the API with `tsx --watch index.ts` |
+| `npm test` | Run Vitest once |
+| `npm run test:watch` | Run Vitest in watch mode |
+| `npm run prisma:migrate` | Create and apply Prisma migrations |
+| `npm run prisma:generate` | Generate Prisma Client |
+
+## License
 
 ISC
