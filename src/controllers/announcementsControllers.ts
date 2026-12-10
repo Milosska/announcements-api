@@ -137,7 +137,6 @@ export const updateAnnouncement = async (req: Request, res: Response) => {
   }
 
   const announcementId = res.locals.params.id;
-
   const announcement = await prisma.announcement.findUnique({
     where: {
       id: announcementId,
@@ -158,36 +157,33 @@ export const updateAnnouncement = async (req: Request, res: Response) => {
     throw createHttpError(403, "Access denied");
   }
 
-  let image_cloudinary_url = null;
-  let image_public_id = null;
+  const updateData = {
+    ...req.body,
+  };
 
   if (req.file) {
     const { secure_url, public_id } = await addFileToCloudinary(req.file);
-    image_cloudinary_url = secure_url;
-    image_public_id = public_id;
+    updateData.imageUrl = secure_url;
+    updateData.imagePublicId = public_id;
 
     req.log.info(
-      `Image ${req.file.filename} was saved on cloudinary with url ${image_cloudinary_url}`,
+      `Image ${req.file.filename} was saved on cloudinary with url ${secure_url}`,
     );
-  }
 
-  if (announcement.imagePublicId) {
-    await deleteFileFromCloudinary(announcement.imagePublicId);
+    if (announcement.imagePublicId) {
+      await deleteFileFromCloudinary(announcement.imagePublicId);
 
-    req.log.info(
-      `Redundant image with public id ${announcement.imagePublicId} was deleted from cloudinary`,
-    );
+      req.log.info(
+        `Redundant image with public id ${announcement.imagePublicId} was deleted from cloudinary`,
+      );
+    }
   }
 
   const newAnnouncement = await prisma.announcement.update({
     where: {
       id: announcement.id,
     },
-    data: {
-      ...req.body,
-      imageUrl: image_cloudinary_url,
-      imagePublicId: image_public_id,
-    },
+    data: updateData,
     include: {
       user: {
         omit: {

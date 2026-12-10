@@ -40,7 +40,7 @@ announcementsRouter.get(
 announcementsRouter.post(
   "/",
   authenticate,
-  upload.single("image"),
+  upload("image"),
   validateBody(createAnnouncementSchema),
   postAnnouncement,
 );
@@ -48,7 +48,7 @@ announcementsRouter.post(
 announcementsRouter.patch(
   "/:id",
   authenticate,
-  upload.single("image"),
+  upload("image"),
   validateParams(getAnnouncementParamSchema),
   validateBody(updateAnnouncementSchema),
   updateAnnouncement,
